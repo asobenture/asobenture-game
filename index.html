@@ -100,7 +100,7 @@ function renderScore(){
   document.getElementById('scoreBlue').textContent=dots(opened.blue);
   const coop=document.getElementById('mode')&&document.getElementById('mode').value==='coop';
   document.getElementById('teamBlue').style.display=coop?'none':'';
-  document.getElementById('teamRed').firstChild.textContent=coop?'味方 ':'赤 ';
+  document.getElementById('teamRed').firstChild.textContent=coop?'当たり ':'赤 ';
   document.getElementById('turn').textContent=finished?'':(coop?'みんなで3枚当てよう':(turn==='red'?'赤チームのターン':'青チームのターン'));
 }
 function newBoard(){
