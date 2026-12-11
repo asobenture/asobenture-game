@@ -75,9 +75,9 @@
 <div class="controls">
   <input id="hint" placeholder="ヒント（10文字以内・絵文字可）" size="22" maxlength="20">
   <select id="count">
-    <option value="1">1枚</option>
-    <option value="2">2枚</option>
-    <option value="3">3枚</option>
+    <option value="1">1</option>
+    <option value="2">2</option>
+    <option value="3">3</option>
   </select>
   <button onclick="showHint()">ヒントを出す</button>
   <button class="sub" onclick="toggleTurn()">ターン交代</button>
@@ -141,7 +141,7 @@ function showHint(){
   const hint=document.getElementById('hint').value.trim();
   const count=document.getElementById('count').value;
   if(!hint)return;
-  document.getElementById('hintDisplay').textContent='「'+hint+'」 '+count+'枚';
+  document.getElementById('hintDisplay').textContent='「'+hint+'」 '+count;
 }
 function toggleTurn(){turn=(turn==='red'?'blue':'red');renderScore();}
 function randomSeed(){
