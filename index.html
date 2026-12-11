@@ -36,6 +36,9 @@
   @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
   #hintDisplay{background:#fff8e1;border:2px solid #ffb300;border-radius:16px;
                padding:14px;text-align:center;font-size:30px;font-weight:900;min-height:1.4em;color:#5d4037}
+  #hintInputRow{display:flex;gap:8px}
+  #hintInputRow input{flex:1;min-width:0;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #ffb300;background:#fff;color:#333}
+  #hintInputRow select,#hintInputRow button{font-size:18px;padding:10px 12px;border-radius:12px}
   #status{text-align:center;font-size:20px;font-weight:bold;min-height:1.4em}
   /* 操作エリア（録画範囲外） */
   .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(94vw,560px)}
@@ -56,6 +59,16 @@
   <div id="turn">赤チームのターン</div>
   <div id="board"></div>
   <div id="hintDisplay">ヒント待ち…</div>
+  <div id="hintInputRow">
+    <input id="hint" placeholder="ヒントを入力" maxlength="20">
+    <select id="count">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+    </select>
+    <button onclick="showHint()">出す</button>
+    <button class="sub" onclick="toggleTurn()">交代</button>
+  </div>
   <div id="status"></div>
 </div>
 
@@ -83,16 +96,7 @@
   <button onclick="newBoard()">盤面を作る</button>
   <button class="sub" onclick="randomSeed()">ランダム</button>
 </div>
-<div class="controls">
-  <input id="hint" placeholder="ヒント（10文字以内・絵文字可）" size="22" maxlength="20">
-  <select id="count">
-    <option value="1">1</option>
-    <option value="2">2</option>
-    <option value="3">3</option>
-  </select>
-  <button onclick="showHint()">ヒントを出す</button>
-  <button class="sub" onclick="toggleTurn()">ターン交代</button>
-</div>
+
 <div class="note">
   録画は上の9:16エリアだけを切り取ってください。操作ボタンは録画範囲の外にあります。<br>
   全員が同じ合言葉を入れると同じ盤面になります。ヒント役は「色あり」、回答役は「色なし」。<br>
