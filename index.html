@@ -109,7 +109,7 @@ function newBoard(){
   const r=rng(hashSeed(seedText));
   const words=shuffle([...WORDS],r).slice(0,9);
   const mode=document.getElementById('mode').value;
-  colors=shuffle(mode==='coop'?['red','red','red','black','neutral','neutral','neutral','neutral','neutral']:['red','red','red','blue','blue','blue','black','neutral','neutral'],r);
+  colors=shuffle(mode==='coop'?['red','red','red','black','black','neutral','neutral','neutral','neutral']:['red','red','red','blue','blue','blue','black','neutral','neutral'],r);
   opened={red:0,blue:0};turn='red';finished=false;
   const board=document.getElementById('board');board.innerHTML='';
   words.forEach((w,i)=>{
