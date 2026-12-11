@@ -6,43 +6,43 @@
 <title>3枚当て</title>
 <style>
   *{box-sizing:border-box}
-  body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#0b0e1a;color:#eee;margin:0;padding:12px;
+  body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#eef4fb;color:#333;margin:0;padding:12px;
        display:flex;flex-direction:column;align-items:center;gap:10px}
   /* 録画エリア（9:16） */
   #stage{width:min(94vw,480px);aspect-ratio:9/16;max-height:88vh;
-         background:linear-gradient(160deg,#141a33 0%,#0b0e1a 55%,#1a1030 100%);
+         background:linear-gradient(160deg,#fff7e0 0%,#e3f2fd 55%,#ffe3ec 100%);
          border-radius:24px;padding:20px 18px;display:flex;flex-direction:column;gap:14px;
-         box-shadow:0 12px 40px rgba(0,0,0,.6)}
+         box-shadow:0 12px 40px rgba(90,120,180,.35)}
   #title{text-align:center;font-size:30px;font-weight:900;letter-spacing:.12em;
-         background:linear-gradient(90deg,#ffd54d,#ff8a65);-webkit-background-clip:text;background-clip:text;color:transparent}
+         background:linear-gradient(90deg,#ff7043,#ec407a);-webkit-background-clip:text;background-clip:text;color:transparent}
   #score{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:20px}
   .team{padding:8px 16px;border-radius:999px}
-  .team.red{background:rgba(192,57,43,.25);border:2px solid #e74c3c;color:#ffb3a7}
-  .team.blue{background:rgba(36,113,163,.25);border:2px solid #3498db;color:#a9d6f5}
+  .team.red{background:#ffebee;border:2px solid #e74c3c;color:#c0392b}
+  .team.blue{background:#e3f2fd;border:2px solid #3498db;color:#1a5276}
   .dots{letter-spacing:.2em}
-  #turn{text-align:center;font-size:16px;font-weight:bold;color:#ffd54d;min-height:1.3em}
+  #turn{text-align:center;font-size:16px;font-weight:bold;color:#e65100;min-height:1.3em}
   #board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex:1}
   .card{display:flex;align-items:center;justify-content:center;text-align:center;
         font-size:clamp(22px,7vw,34px);font-weight:900;line-height:1.15;
-        background:linear-gradient(180deg,#fff8e7,#f0e2c4);color:#2b2118;border-radius:18px;
+        background:linear-gradient(180deg,#ffffff,#fff3d6);color:#333;border-radius:18px;
         cursor:pointer;user-select:none;padding:8px;word-break:break-all;
-        box-shadow:0 6px 0 #c9b48a;transition:transform .15s}
+        box-shadow:0 6px 0 #e0c48f;transition:transform .15s}
   .card:active{transform:translateY(3px)}
   .card.red{background:linear-gradient(180deg,#e74c3c,#922b21);color:#fff;box-shadow:0 6px 0 #641e16}
   .card.blue{background:linear-gradient(180deg,#3498db,#1a5276);color:#fff;box-shadow:0 6px 0 #123a54}
   .card.black{background:linear-gradient(180deg,#2c2c2c,#000);color:#fff;border:2px solid #888;box-shadow:0 6px 0 #444}
   .card.neutral{background:linear-gradient(180deg,#b8a888,#8a7a5c);color:#2b2118;box-shadow:0 6px 0 #5f543f}
-  .card.open{outline:5px solid #ffd54d;animation:pop .35s}
+  .card.open{outline:5px solid #ffb300;animation:pop .35s}
   @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
-  #hintDisplay{background:rgba(255,213,77,.12);border:2px solid #ffd54d;border-radius:16px;
-               padding:14px;text-align:center;font-size:30px;font-weight:900;min-height:1.4em;color:#ffe9a8}
+  #hintDisplay{background:#fff8e1;border:2px solid #ffb300;border-radius:16px;
+               padding:14px;text-align:center;font-size:30px;font-weight:900;min-height:1.4em;color:#5d4037}
   #status{text-align:center;font-size:20px;font-weight:bold;min-height:1.4em}
   /* 操作エリア（録画範囲外） */
   .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(94vw,560px)}
-  input,button,select{font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #444;background:#1c2138;color:#eee}
+  input,button,select{font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #b0bec5;background:#ffffff;color:#333}
   button{cursor:pointer;background:#2b5ea7;border-color:#2b5ea7;font-weight:bold}
-  button.sub{background:#333a55;border-color:#333a55}
-  .note{color:#8a90a8;font-size:13px;width:min(94vw,560px);line-height:1.6}
+  button.sub{background:#90a4ae;border-color:#90a4ae}
+  .note{color:#607d8b;font-size:13px;width:min(94vw,560px);line-height:1.6}
 </style>
 </head>
 <body>
