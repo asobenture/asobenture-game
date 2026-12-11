@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3枚当て</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#0b0e1a;color:#eee;margin:0;padding:12px;
+       display:flex;flex-direction:column;align-items:center;gap:10px}
+  /* 録画エリア（9:16） */
+  #stage{width:min(94vw,480px);aspect-ratio:9/16;max-height:88vh;
+         background:linear-gradient(160deg,#141a33 0%,#0b0e1a 55%,#1a1030 100%);
+         border-radius:24px;padding:20px 18px;display:flex;flex-direction:column;gap:14px;
+         box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  #title{text-align:center;font-size:30px;font-weight:900;letter-spacing:.12em;
+         background:linear-gradient(90deg,#ffd54d,#ff8a65);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #score{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:20px}
+  .team{padding:8px 16px;border-radius:999px}
+  .team.red{background:rgba(192,57,43,.25);border:2px solid #e74c3c;color:#ffb3a7}
+  .team.blue{background:rgba(36,113,163,.25);border:2px solid #3498db;color:#a9d6f5}
+  .dots{letter-spacing:.2em}
+  #turn{text-align:center;font-size:16px;font-weight:bold;color:#ffd54d;min-height:1.3em}
+  #board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex:1}
+  .card{display:flex;align-items:center;justify-content:center;text-align:center;
+        font-size:clamp(22px,7vw,34px);font-weight:900;line-height:1.15;
+        background:linear-gradient(180deg,#fff8e7,#f0e2c4);color:#2b2118;border-radius:18px;
+        cursor:pointer;user-select:none;padding:8px;word-break:break-all;
+        box-shadow:0 6px 0 #c9b48a;transition:transform .15s}
+  .card:active{transform:translateY(3px)}
+  .card.red{background:linear-gradient(180deg,#e74c3c,#922b21);color:#fff;box-shadow:0 6px 0 #641e16}
+  .card.blue{background:linear-gradient(180deg,#3498db,#1a5276);color:#fff;box-shadow:0 6px 0 #123a54}
+  .card.black{background:linear-gradient(180deg,#2c2c2c,#000);color:#fff;border:2px solid #888;box-shadow:0 6px 0 #444}
+  .card.neutral{background:linear-gradient(180deg,#b8a888,#8a7a5c);color:#2b2118;box-shadow:0 6px 0 #5f543f}
+  .card.open{outline:5px solid #ffd54d;animation:pop .35s}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+  #hintDisplay{background:rgba(255,213,77,.12);border:2px solid #ffd54d;border-radius:16px;
+               padding:14px;text-align:center;font-size:30px;font-weight:900;min-height:1.4em;color:#ffe9a8}
+  #status{text-align:center;font-size:20px;font-weight:bold;min-height:1.4em}
+  /* 操作エリア（録画範囲外） */
+  .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(94vw,560px)}
+  input,button,select{font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #444;background:#1c2138;color:#eee}
+  button{cursor:pointer;background:#2b5ea7;border-color:#2b5ea7;font-weight:bold}
+  button.sub{background:#333a55;border-color:#333a55}
+  .note{color:#8a90a8;font-size:13px;width:min(94vw,560px);line-height:1.6}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="title">3 枚 当 て</div>
+  <div id="score">
+    <div class="team red" id="teamRed">赤 <span class="dots" id="scoreRed">○○○</span></div>
+    <div class="team blue" id="teamBlue"><span class="dots" id="scoreBlue">○○○</span> 青</div>
+  </div>
+  <div id="turn">赤チームのターン</div>
+  <div id="board"></div>
+  <div id="hintDisplay">ヒント待ち…</div>
+  <div id="status"></div>
+</div>
+
+<div class="controls">
+  <input id="seed" placeholder="合言葉（全員同じ）" size="14">
+  <select id="mode" onchange="newBoard()">
+    <option value="versus">2vs2対戦</option>
+    <option value="coop">3人協力</option>
+  </select>
+  <select id="role">
+    <option value="guesser">回答役（色なし）</option>
+    <option value="spymaster">ヒント役（色あり）</option>
+  </select>
+  <button onclick="newBoard()">盤面を作る</button>
+  <button class="sub" onclick="randomSeed()">ランダム</button>
+</div>
+<div class="controls">
+  <input id="hint" placeholder="ヒント（10文字以内・絵文字可）" size="22" maxlength="20">
+  <select id="count">
+    <option value="1">1枚</option>
+    <option value="2">2枚</option>
+    <option value="3">3枚</option>
+  </select>
+  <button onclick="showHint()">ヒントを出す</button>
+  <button class="sub" onclick="toggleTurn()">ターン交代</button>
+</div>
+<div class="note">
+  録画は上の9:16エリアだけを切り取ってください。操作ボタンは録画範囲の外にあります。<br>
+  全員が同じ合言葉を入れると同じ盤面になります。ヒント役は「色あり」、回答役は「色なし」。<br>
+  ルール：赤3・青3・黒1・中立2。先に自チームの3枚を開いた方が勝ち、黒は即負け。先攻の初ターンは宣言2枚まで。
+</div>
+
+<script>
+const WORDS=["雪","ラーメン","温泉","海","電車","猫","学校","本","飛行機","山","川","寿司","ビール","公園","映画","音楽","犬","花","雨","星","月","太陽","森","島","橋","駅","店","家","車","自転車","船","空港","ホテル","神社","寺","城","祭り","花火","スキー","スケート","鍋","味噌汁","パン","ケーキ","コーヒー","牛乳","りんご","みかん","いちご","魚","肉","野菜","卵","チーズ","チョコ","アイス","夏","冬","春","秋","朝","夜","夢","歌","踊り","笑い","涙","手紙","写真","鍵","時計","傘","帽子","靴","眼鏡","鞄","椅子","机","窓","ドア","階段","屋根","庭","畑","牧場","灯台","港","市場","図書館","病院","郵便局","交番","信号","横断歩道","地下鉄","バス","タクシー","トラック","ロープウェイ","観覧車","動物園","水族館","博物館","温泉街","雪まつり","流氷","クマ","シカ","キツネ","フクロウ","ペンギン","アザラシ","カニ","ホタテ","ウニ","ジンギスカン","スープカレー","ソフトクリーム","とうもろこし","じゃがいも","玉ねぎ","メロン","ラベンダー","ひまわり","桜","紅葉","銀杏","松","竹","梅"];
+function hashSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let colors=[],opened={red:0,blue:0},turn='red',finished=false;
+function shuffle(arr,r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+function dots(n){return '●'.repeat(n)+'○'.repeat(3-n)}
+function renderScore(){
+  document.getElementById('scoreRed').textContent=dots(opened.red);
+  document.getElementById('scoreBlue').textContent=dots(opened.blue);
+  const coop=document.getElementById('mode')&&document.getElementById('mode').value==='coop';
+  document.getElementById('teamBlue').style.display=coop?'none':'';
+  document.getElementById('teamRed').firstChild.textContent=coop?'味方 ':'赤 ';
+  document.getElementById('turn').textContent=finished?'':(coop?'みんなで3枚当てよう':(turn==='red'?'赤チームのターン':'青チームのターン'));
+}
+function newBoard(){
+  const seedText=document.getElementById('seed').value.trim()||'default';
+  const role=document.getElementById('role').value;
+  const r=rng(hashSeed(seedText));
+  const words=shuffle([...WORDS],r).slice(0,9);
+  const mode=document.getElementById('mode').value;
+  colors=shuffle(mode==='coop'?['red','red','red','black','neutral','neutral','neutral','neutral','neutral']:['red','red','red','blue','blue','blue','black','neutral','neutral'],r);
+  opened={red:0,blue:0};turn='red';finished=false;
+  const board=document.getElementById('board');board.innerHTML='';
+  words.forEach((w,i)=>{
+    const d=document.createElement('div');d.className='card';d.textContent=w;
+    if(role==='spymaster')d.classList.add(colors[i]);
+    d.onclick=()=>{
+      if(d.classList.contains('open')||finished)return;
+      d.classList.add(colors[i],'open');
+      const st=document.getElementById('status');
+      if(colors[i]==='black'){
+        finished=true;
+        st.textContent=document.getElementById('mode').value==='coop'?'💀 黒！ ゲームオーバー':'💀 黒！ '+(turn==='red'?'青':'赤')+'チームの勝ち！';
+      }else if(colors[i]==='neutral'){
+        st.textContent=w+' は中立…ターン終了';
+      }else{
+        opened[colors[i]]++;
+        if(opened[colors[i]]>=3){finished=true;st.textContent=document.getElementById('mode').value==='coop'?'🎉 クリア！':'🎉 '+(colors[i]==='red'?'赤':'青')+'チームの勝ち！';}
+        else st.textContent=w+' は'+(colors[i]==='red'?'赤':'青')+'！';
+      }
+      renderScore();
+    };
+    board.appendChild(d);
+  });
+  document.getElementById('status').textContent='';
+  document.getElementById('hintDisplay').textContent='ヒント待ち…';
+  renderScore();
+}
+function showHint(){
+  const hint=document.getElementById('hint').value.trim();
+  const count=document.getElementById('count').value;
+  if(!hint)return;
+  document.getElementById('hintDisplay').textContent='「'+hint+'」 '+count+'枚';
+}
+function toggleTurn(){turn=(turn==='red'?'blue':'red');renderScore();}
+function randomSeed(){
+  document.getElementById('seed').value=Math.random().toString(36).slice(2,8);
+  newBoard();
+}
+newBoard();
+</script>
+</body>
+</html>
