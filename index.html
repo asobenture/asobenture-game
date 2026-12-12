@@ -74,8 +74,16 @@
   <div id="status"></div>
 </div>
 
+<div class="controls" id="lobby">
+  <button onclick="createRoom()" style="font-size:18px;padding:12px 20px">部屋を作る</button>
+  <input id="joinCode" placeholder="部屋コード" size="10" maxlength="8" style="text-transform:uppercase">
+  <button class="sub" onclick="joinRoomByCode()" style="font-size:18px;padding:12px 20px">部屋に入る</button>
+</div>
 <div class="controls">
-  <input id="seed" placeholder="合言葉（全員同じ）" size="14">
+  <span id="roomInfo" style="align-self:center;font-size:18px;font-weight:bold;color:#e65100"></span>
+  <span id="syncStatus" style="align-self:center;font-size:14px;color:#607d8b">まずは部屋を作るか、コードを入れて入ってね</span>
+</div>
+<div class="controls" id="hostControls">
   <select id="theme" onchange="newBoard()">
     <option value="all">テーマ：ランダム</option>
     <option value="hokkaido">テーマ：北海道</option>
@@ -91,23 +99,17 @@
     <option value="versus">2vs2対戦</option>
     <option value="coop">3人協力</option>
   </select>
-  <select id="role">
+  <select id="role" onchange="newBoard()">
     <option value="guesser">回答役（色なし）</option>
     <option value="spymaster">ヒント役（色あり）</option>
   </select>
-  <button onclick="newBoard()">盤面を作る</button>
-  <button class="sub" onclick="randomSeed()">ランダム</button>
+  <button onclick="nextMatch()">次の試合</button>
 </div>
-<div class="controls">
-  <button onclick="hostRoom()">部屋を作る（ホスト）</button>
-  <button class="sub" onclick="joinRoom()">部屋に入る</button>
-  <span id="syncStatus" style="align-self:center;font-size:14px;color:#607d8b">未接続（合言葉を入れてから）</span>
-</div>
-
+<input id="seed" type="hidden">
 <div class="note">
-  録画は上の9:16エリアだけを切り取ってください。ヒント入力は録画範囲の中、合言葉などの設定は外にあります。<br>
-  同期：1人が合言葉を入れて「部屋を作る」、他の人は同じ合言葉で「部屋に入る」を押すと、ヒント・カード・ターンが全員の画面に反映されます。<br>
-  全員が同じ合言葉を入れると同じ盤面になります。ヒント役は「色あり」、回答役は「色なし」。<br>
+  録画は上の9:16エリアだけを切り取ってください。ヒント入力は録画範囲の中、部屋の設定は外にあります。<br>
+  部屋：1人が「部屋を作る」を押すと部屋コードが出ます。他の人はそのコードを入れて「部屋に入る」を押してください。モードとテーマはホストが決め、全員同じ盤面になります。ヒント・カード・ターンは全員の画面に反映されます。<br>
+  同じ部屋に入ると全員同じ盤面になります。ヒント役は「色あり」、回答役は「色なし」。<br>
   ルール：赤3・青3・黒1・中立2。先に自チームの3枚を開いた方が勝ち、黒は即負け。先攻の初ターンは宣言2枚まで。
 </div>
 
@@ -129,7 +131,7 @@ function renderScore(){
 }
 let applyingRemote=false;
 function newBoard(){
-  const seedText=document.getElementById('seed').value.trim()||'default';
+  const seedText=boardSeed();
   const role=document.getElementById('role').value;
   const r=rng(hashSeed(seedText));
   const theme=document.getElementById('theme').value;
@@ -150,7 +152,7 @@ function newBoard(){
   document.getElementById('status').textContent='';
   document.getElementById('hintDisplay').textContent='ヒント待ち…';
   renderScore();
-  if(!applyingRemote)sendAction({type:'board',seed:seedText,theme:document.getElementById('theme').value,mode:document.getElementById('mode').value});
+  if(!applyingRemote)sendAction({type:'board',matchNo:matchNo,theme:document.getElementById('theme').value,mode:document.getElementById('mode').value});
 }
 function openCard(i,send){
       const d=document.querySelectorAll('.card')[i];
@@ -193,11 +195,9 @@ document.getElementById('count').addEventListener('change',e=>{
   sendAction({type:'typing',text:document.getElementById('hint').value,count:e.target.value});
 });
 // ===== リアルタイム同期 (PeerJS) =====
-let peer=null,conns=[],hostConn=null,isHost=false;
-function roomId(){
-  const seed=document.getElementById('seed').value.trim()||'default';
-  return 'asobenture-'+hashSeed(seed).toString(36);
-}
+let peer=null,conns=[],hostConn=null,isHost=false,roomCode='',matchNo=1;
+function roomId(code){return 'asobenture-room-'+hashSeed(code).toString(36);}
+function boardSeed(){return roomCode?roomCode+'-'+matchNo:(document.getElementById('seed').value.trim()||'default');}
 function setSync(t){document.getElementById('syncStatus').textContent=t;}
 function sendAction(obj){
   if(isHost){conns.forEach(c=>{try{c.send(obj)}catch(e){}});}
@@ -218,16 +218,16 @@ function applyRemote(obj){
     else if(obj.type==='open'){openCard(obj.i,false);}
     else if(obj.type==='turn'){turn=obj.turn;renderScore();}
     else if(obj.type==='board'){
-      document.getElementById('seed').value=obj.seed;
+      matchNo=obj.matchNo||matchNo;
       document.getElementById('theme').value=obj.theme;
       document.getElementById('mode').value=obj.mode;
       newBoard();
     }
     else if(obj.type==='state'){
-      const cur=JSON.stringify({seed:document.getElementById('seed').value.trim()||'default',theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,turn:turn,openedIdx:openedIdx,hintText:hintText});
-      const incoming=JSON.stringify({seed:obj.seed,theme:obj.theme,mode:obj.mode,turn:obj.turn,openedIdx:obj.openedIdx||[],hintText:obj.hintText||''});
+      const cur=JSON.stringify({matchNo:matchNo,theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,turn:turn,openedIdx:openedIdx,hintText:hintText});
+      const incoming=JSON.stringify({matchNo:obj.matchNo,theme:obj.theme,mode:obj.mode,turn:obj.turn,openedIdx:obj.openedIdx||[],hintText:obj.hintText||''});
       if(cur===incoming)return;
-      document.getElementById('seed').value=obj.seed;
+      matchNo=obj.matchNo||matchNo;
       document.getElementById('theme').value=obj.theme;
       document.getElementById('mode').value=obj.mode;
       newBoard();
@@ -239,7 +239,7 @@ function applyRemote(obj){
   }finally{applyingRemote=false;}
 }
 function currentState(){
-  return {type:'state',seed:document.getElementById('seed').value.trim()||'default',
+  return {type:'state',matchNo:matchNo,
     theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,
     turn:turn,openedIdx:openedIdx,hintText:hintText};
 }
@@ -249,11 +249,21 @@ setInterval(()=>{
   const st=currentState();const j=JSON.stringify(st);
   if(j!==lastStateJson){lastStateJson=j;conns.forEach(c=>{try{c.send(st)}catch(e){}});}
 },3000);
-function hostRoom(){
+function setGuestUI(){
+  const guest=!isHost&&roomCode;
+  document.getElementById('theme').disabled=guest;
+  document.getElementById('mode').disabled=guest;
+}
+function createRoom(){
+  const chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  roomCode=Array.from({length:4},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
+  matchNo=1;
   if(peer)peer.destroy();
   isHost=true;conns=[];
-  peer=new Peer(roomId());
-  peer.on('open',()=>setSync('部屋を作成しました。参加待ち…'));
+  document.getElementById('roomInfo').textContent='部屋コード：'+roomCode;
+  setGuestUI();newBoard();
+  peer=new Peer(roomId(roomCode));
+  peer.on('open',()=>setSync('部屋を作りました。コードをみんなに伝えてね'));
   peer.on('connection',c=>{
     conns.push(c);
     c.on('open',()=>{setSync('接続中：'+conns.length+'人が参加');c.send(currentState());
@@ -262,29 +272,40 @@ function hostRoom(){
     c.on('close',()=>{conns=conns.filter(o=>o!==c);setSync('接続中：'+conns.length+'人が参加');
       conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1})}catch(e){}});});
   });
-  peer.on('error',e=>setSync('エラー：'+e.type+'（合言葉を変えて再試行）'));
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){createRoom();}
+    else setSync('エラー：'+e.type);
+  });
 }
-let joinRetries=0;
-function joinRoom(){
+function joinRoomByCode(){
+  const code=document.getElementById('joinCode').value.trim().toUpperCase();
+  if(!code){setSync('部屋コードを入れてね');return;}
+  roomCode=code;matchNo=1;
+  document.getElementById('roomInfo').textContent='部屋コード：'+roomCode;
   if(peer)peer.destroy();
-  isHost=false;joinRetries=0;
+  isHost=false;setGuestUI();
+  let retries=0;
   const attempt=()=>{
     peer=new Peer();
     peer.on('open',()=>{
-      hostConn=peer.connect(roomId(),{reliable:true});
+      hostConn=peer.connect(roomId(roomCode),{reliable:true});
       let opened=false;
-      hostConn.on('open',()=>{opened=true;joinRetries=0;setSync('部屋に入りました');});
+      hostConn.on('open',()=>{opened=true;setSync('部屋に入りました');});
       hostConn.on('data',applyRemote);
       hostConn.on('close',()=>{if(opened)setSync('切断されました。「部屋に入る」で再接続');});
       hostConn.on('error',e=>setSync('エラー：'+e.type));
-      setTimeout(()=>{if(!opened&&joinRetries<10){joinRetries++;setSync('接続を再試行中…（'+joinRetries+'回目）');attempt();}},3000);
+      setTimeout(()=>{if(!opened&&retries<10){retries++;setSync('接続を再試行中…（'+retries+'回目）');attempt();}},3000);
     });
     peer.on('error',e=>{
-      if(e.type==='peer-unavailable'&&joinRetries<10){joinRetries++;setSync('ホスト待ち…再試行中（'+joinRetries+'回目）');setTimeout(attempt,3000);}
-      else setSync('エラー：'+e.type+'（ホストが部屋を作っているか確認）');
+      if(e.type==='peer-unavailable'&&retries<10){retries++;setSync('部屋を探しています…（'+retries+'回目）');setTimeout(attempt,3000);}
+      else setSync('エラー：'+e.type+'（コードが合っているか確認）');
     });
   };
   attempt();
+}
+function nextMatch(){
+  if(!isHost&&roomCode){setSync('次の試合はホストが始めます');return;}
+  matchNo++;newBoard();
 }
 
 newBoard();
