@@ -47,6 +47,7 @@
   button.sub{background:#90a4ae;border-color:#90a4ae}
   .note{color:#607d8b;font-size:13px;width:min(94vw,560px);line-height:1.6}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 
@@ -96,9 +97,15 @@
   <button onclick="newBoard()">盤面を作る</button>
   <button class="sub" onclick="randomSeed()">ランダム</button>
 </div>
+<div class="controls">
+  <button onclick="hostRoom()">部屋を作る（ホスト）</button>
+  <button class="sub" onclick="joinRoom()">部屋に入る</button>
+  <span id="syncStatus" style="align-self:center;font-size:14px;color:#607d8b">未接続（合言葉を入れてから）</span>
+</div>
 
 <div class="note">
-  録画は上の9:16エリアだけを切り取ってください。操作ボタンは録画範囲の外にあります。<br>
+  録画は上の9:16エリアだけを切り取ってください。ヒント入力は録画範囲の中、合言葉などの設定は外にあります。<br>
+  同期：1人が合言葉を入れて「部屋を作る」、他の人は同じ合言葉で「部屋に入る」を押すと、ヒント・カード・ターンが全員の画面に反映されます。<br>
   全員が同じ合言葉を入れると同じ盤面になります。ヒント役は「色あり」、回答役は「色なし」。<br>
   ルール：赤3・青3・黒1・中立2。先に自チームの3枚を開いた方が勝ち、黒は即負け。先攻の初ターンは宣言2枚まで。
 </div>
@@ -108,7 +115,7 @@ const WORDS=["雪","ラーメン","温泉","海","電車","猫","学校","本","
 const THEMES={hokkaido:["雪","雪まつり","流氷","クマ","シカ","キツネ","フクロウ","ペンギン","アザラシ","カニ","ホタテ","ウニ","ジンギスカン","スープカレー","ソフトクリーム","とうもろこし","じゃがいも","玉ねぎ","メロン","ラベンダー","ひまわり","味噌ラーメン","塩ラーメン","札幌ドーム","時計台","テレビ塔","大通公園","すすきの","小樽運河","函館山","五稜郭","旭山動物園","富良野","美瑛","青い池","知床","阿寒湖","摩周湖","洞爺湖","支笏湖","昭和新山","登別温泉","定山渓温泉","層雲峡","大雪山","十勝岳","羊蹄山","利尻島","礼文島","奥尻島","宗谷岬","襟裳岬","納沙布岬","野付半島","釧路湿原","サロベツ原野","石狩川","十勝川","天塩川","夕張メロン","夕張炭鉱","小樽硝子","北一硝子","オルゴール","ルタオ","白い恋人","六花亭","マルセイバターサンド","ロイズ","生チョコ","じゃがポックル","セイコーマート","ホットシェフ","カツゲン","リボンナポリン","ガラナ","サッポロビール","クラシック","黒ラベル","エビスビール","雪印","メグミルク","よつ葉牛乳","町村農場","函館牛乳","べこ餅","いももち","かぼちゃ団子","三平汁","石狩鍋","ちゃんちゃん焼き","ホッケ","たちポン","ルイベ","鮭とば","いくら丼","ウニ丼","カニ飯","イカ飯","ザンギ","帯広豚丼","釧路ザンギ","室蘭焼き鳥","美唄焼き鳥","北見焼肉","旭川ラーメン","函館塩ラーメン","釧路ラーメン","苫小牧カレーラーメン","室蘭カレーラーメン"],food:["ラーメン","寿司","味噌汁","パン","ケーキ","コーヒー","牛乳","りんご","みかん","いちご","魚","肉","野菜","卵","チーズ","チョコ","アイス","ジンギスカン","スープカレー","ソフトクリーム","とうもろこし","じゃがいも","玉ねぎ","メロン","おにぎり","サンドイッチ","ハンバーガー","ピザ","パスタ","カレー","チャーハン","餃子","唐揚げ","ハンバーグ","オムライス","そば","うどん","そうめん","たこ焼き","お好み焼き","焼き鳥","串カツ","天ぷら","刺身","つけ麺","焼きそば","パンケーキ","プリン","ゼリー","クッキー","ドーナツ","ポテトチップス","せんべい","団子","大福","たい焼き","かき氷","ジュース","お茶","紅茶","ヨーグルト","納豆","豆腐","味噌","醤油","塩","砂糖","マヨネーズ","ケチャップ","バター","ジャム","はちみつ","レモン","ぶどう","もも","なし","柿","栗","さつまいも","かぼちゃ","きゅうり","トマト","ナス","ピーマン","にんじん","大根","ほうれん草","レタス","キャベツ","ブロッコリー","きのこ","わかめ","こんぶ","イワシ","サバ","サンマ","ブリ","マグロ","サーモン","エビ","イカ","タコ","アサリ","シジミ","恵方巻","柏餅","綿あめ","りんご飴","誕生日ケーキ"],animal:["猫","犬","クマ","シカ","キツネ","フクロウ","ペンギン","アザラシ","カニ","牛","豚","鶏","馬","羊","ヤギ","ウサギ","ハムスター","金魚","メダカ","カメ","ヘビ","カエル","トカゲ","スズメ","カラス","ハト","ツバメ","フラミンゴ","ダチョウ","クジャク","サル","ゴリラ","ゾウ","キリン","ライオン","トラ","ヒョウ","チーター","カバ","ワニ","サメ","クジラ","イルカ","タツノオトシゴ","クラゲ","ヒトデ","カタツムリ","チョウ","トンボ","セミ","カブトムシ","クワガタ","テントウムシ","ハチ","アリ","クモ","ダンゴムシ","狛犬","トナカイ"],sports:["サッカー","野球","バスケ","テニス","卓球","バドミントン","水泳","マラソン","柔道","剣道","空手","ボクシング","ゴルフ","スケボー","サーフィン","スキー","スケート","釣り","登山","キャンプ","運動会","綱引き","玉入れ","騎馬戦","ドッジボール","借り物競争","パン食い競争","二人三脚","ムカデ競争","応援団","チアリーダー","金メダル","銀メダル","銅メダル","優勝旗","表彰台","本塁打王","盗塁王","完封","サヨナラ勝ち","逆転勝ち","連勝","連敗","延長戦","フリーキック","コーナーキック","オフサイド","ダンクシュート","フリースロー","ドリブル","シュート","キーパー","ストライカー","スタメン","背番号","ユニフォーム","スパイク","グローブ","バット","ラケット","コート","ホイッスル","ブザー","タイムアウト","ハーフタイム","ロスタイム","マウンド","ホームベース","一塁","二塁","三塁","外野","内野","ブルペン","ロッカールーム"],school:["学校","鉛筆","消しゴム","ノート","教科書","黒板","チョーク","ランドセル","制服","体操服","給食","掃除当番","日直","宿題","テスト","通知表","卒業式","入学式","運動会","文化祭","修学旅行","部活","教師","校長","教頭","担任","学級委員","委員長","書記","会計","図書委員","保健委員","放送委員","体育委員","美化委員","給食当番","朝礼","終礼","学活","部活動","帰宅部","幽霊部員","マネージャー","キャプテン","図書館","保健室","職員室","校長室","理科室","音楽室","図工室","家庭科室","パソコン室","体育館","プール","校庭","中庭","昇降口","下駄箱","傘立て","ロッカー","机","椅子"],hard:["黄昏","曙","朧月","泡沫","陽炎","蜃気楼","残響","余韻","刹那","永遠","運命","偶然","必然","矛盾","葛藤","郷愁","憧憬","憂鬱","恍惚","陶酔","幻影","残像","影法師","木漏れ日","夕凪","朝凪","疾風","旋風","渦潮","潮騒","波濤","大海原","水平線","地平線","彼方","霹靂","稲妻","雷鳴","驟雨","時雨","霙","雹","霧雨","五月雨","炎天","猛暑","残暑","厳冬","極寒","凍土","氷河","樹氷","霧氷","雪庇","雪崩","地吹雪","春一番","木枯らし","そよ風","凪","さざ波","漣","水面","残光","夕映え","茜空","群青","紺碧","瑠璃色","翡翠色","琥珀色","漆黒","深淵","奈落","黄泉","彼岸","輪廻","転生","宿命","因果","序章","終章","幕開け","千秋楽","花道","どんでん返し","大団円","悲劇","喜劇","挽歌","賛歌","子守歌","囁き","呟き","寝言","独り言","ため息","静寂","沈黙","喧騒","雑踏","和解","懺悔","告白","密告","噂話","暗号","合鍵","錠前","南京錠","閂","密偵","間諜","忍者","浪人","巡礼者","漂流者","放浪者","隠者","仙人","巫女","預言者","賢者","道化師","騎士","将軍","大名","家老","奉行","同心","岡っ引き","山賊","海賊","義賊","怪盗"],funny:["どんぶらこ","すっとこどっこい","へっぽこ","てんてこまい","しっちゃかめっちゃか","てんやわんや","あたふた","そわそわ","わくわく","どきどき","びくびく","おどおど","もじもじ","いらいら","むかむか","ぷんぷん","かんかん","げらげら","くすくす","にやにや","へらへら","ぼーっと","うとうと","ぐっすり","すやすや","ごろごろ","だらだら","のんびり","まったり","ほっこり","しんみり","じんわり","ほんわか","ふんわり","もっちり","ぷるぷる","つるつる","ぬるぬる","べたべた","さらさら","ざらざら","ごつごつ","ぼこぼこ","でこぼこ","ぺこぺこ","ぱんぱん","ぎゅうぎゅう","ぎちぎち","すかすか","がらがら","ぴかぴか","きらきら","ぎらぎら","てかてか","つやつや","ほやほや","あつあつ","ひえひえ","かちかち","ふにゃふにゃ","ぐにゃぐにゃ","へなへな","よれよれ","ぼろぼろ","くたくた","へとへと","ふらふら","よろよろ","ふらつき","千鳥足","ほろ酔い","泥酔","二日酔い","迎え酒","酒豪","下戸","酒乱","酒癖","酒場","居酒屋","大衆酒場","立ち飲み","角打ち","せんべろ","はしご酒","一人飲み","宅飲み","オンライン飲み","飲み会","忘年会","新年会","歓送迎会","打ち上げ","反省会","二次会","三次会","終電","始発","寝過ごし","乗り過ごし","降り過ごし","駅寝","野宿","車中泊","仮眠","昼寝","居眠り","船漕ぎ","うたた寝","二度寝","寝坊","寝起き","寝癖","寝ぼけ","寝言","寝相","寝汗","金縛り","悪夢","正夢","初夢","夢占い","夢日記","夢精","夢物語","夢心地","夢中","夢想","空想","妄想","幻想","錯覚","幻覚","幻聴","幻視","既視感","未視感","予知夢","明晰夢","白昼夢","夢うつつ","夢まぼろし","夢幻","夢路","夢枕","夢の島","夢の国","夢のまた夢","一攫千金","宝くじ","ロト","ナンバーズ","スクラッチ","競馬","競輪","競艇","オートレース","パチンコ","パチスロ","スロット","ジャグラー","ハナハナ","海物語","大当たり","確変","時短","連チャン","爆発台","沈み台","ハマり","嵌り","沼","底なし沼","泥沼","蟻地獄","落とし穴","隠し扉","隠し部屋","隠し味","隠し事","隠し子","隠し財産","へそくり","タンス預金","枕の下","仏壇の引き出し","神棚の裏","床下","天井裏","屋根裏","地下室","倉庫","物置","納屋","離れ","母屋","別荘","山荘","海の家","湖畔の宿","温泉宿","湯治場","秘湯","名湯","混浴","露天","貸切","家族風呂","サウナ","水風呂","外気浴","整う","ととのう","サウナー","サ活","ロウリュ","アウフグース","熱波師","氷風呂","塩サウナ","泥パック","岩盤浴","酵素風呂","砂風呂","泥風呂","ワイン風呂","牛乳風呂","りんご風呂","ゆず湯","菖蒲湯","桃の葉湯","どくだみ湯","よもぎ湯","檜風呂","五右衛門風呂","ドラム缶風呂","たらい","盥","洗面器","手桶","湯桶","風呂桶","風呂敷","風呂上がり","湯上がり","湯冷め","のぼせ","逆上せ","湯あたり","湯疲れ","湯治客","湯守","番台","脱衣所","ロッカー","鍵付きロッカー","貴重品ボックス","フロント","受付","会計","精算","割り勘","奢り","奢られ","ごちそうさま","いただきます","おかわり","大盛り","特盛","メガ盛り","ギガ盛り","テラ盛り","爆盛り","山盛り","てんこ盛り","盛り付け","盛り合わせ","盛り塩","盛り髪","盛り顔","盛れる","映える","バズる","炎上","拡散","リツイート","いいね","フォロー","フォロワー","インフルエンサー","ユーチューバー","ストリーマー","ゲーマー","プロゲーマー","実況者","解説者","配信者","視聴者","コメント欄","チャット欄","スパチャ","投げ銭","メンバーシップ","限定配信","切り抜き","サムネイル","タイトル詐欺","釣りサムネ","概要欄","固定コメント","ピン留め","ハッシュタグ","トレンド","バズワード","流行語","新語","若者言葉","ギャル語","オタク用語","専門用語","業界用語","隠語","暗号","暗号通貨","ビットコイン","イーサリアム","NFT","メタバース","アバター","バーチャル","リアル","リア充","非リア","陰キャ","陽キャ","ぼっち","ぼっち飯","ぼっち旅","ソロ活","ソロキャンプ","ソロ焼肉","ソロカラオケ","一人カラオケ","ヒトカラ","一人映画","一人旅","一人暮らし","実家暮らし","同棲","結婚式","披露宴","二次会パーティー","新婚旅行","ハネムーン","里帰り出産","育児休暇","産休","育休","時短勤務","フレックス","テレワーク","在宅勤務","出社","退社","残業","休日出勤","有給休暇","夏季休暇","年末年始","ゴールデンウィーク","シルバーウィーク","お盆休み","帰省ラッシュ","Uターン","Iターン","Jターン","移住","定住","空き家","古民家","リノベーション","DIY","日曜大工","家庭菜園","ベランダ菜園","プランター","水やり","草むしり","剪定","伐採","薪割り","薪ストーブ","囲炉裏","かまど","土間","縁側","濡れ縁","渡り廊下","回廊","吹き抜け","ロフト","梁","柱","基礎","土台","屋根瓦","漆喰","土壁","板壁","竹垣","生垣","垣根","塀","門扉","玄関","ポスト","表札","インターホン","チャイム","宅配ボックス","置き配","不在票","再配達","時間指定","クール便","冷蔵便","冷凍便","常温便","ゆうパック","宅急便","飛脚便","バイク便","自転車便","人力車","馬車","牛車","荷車","大八車","リヤカー","台車","一輪車","二輪車","三輪車","四輪車","六輪車","連結バス","路線バス","高速バス","夜行バス","観光バス","マイクロバス","ワゴン車","軽自動車","軽トラ","軽バン","普通車","大型車","特大車","特殊車両","重機","ブルドーザー","ショベルカー","クレーン車","ミキサー車","ダンプカー","タンクローリー","消防車","救急車","パトカー","白バイ","青バイ","覆面パトカー","霊柩車","葬儀屋","火葬場","墓地","納骨堂","仏壇","神棚","位牌","遺影","遺品","形見","遺言","相続","遺産分割","親族会議","法事","四十九日","一周忌","三回忌","七回忌","十三回忌","十七回忌","二十三回忌","二十七回忌","三十三回忌","五十回忌","百回忌"],season:["夏","冬","春","秋","桜","紅葉","銀杏","雪まつり","花火","祭り","クリスマスツリー","サンタ","トナカイ","門松","しめ縄","鏡餅","お年玉","年賀状","書き初め","凧揚げ","羽子板","こま","かるた","すごろく","福笑い","鬼","恵方巻","豆まき","ひな人形","兜","こいのぼり","柏餅","母の日","父の日","七夕","短冊","笹の葉","盆踊り","屋台","綿あめ","りんご飴","ヨーヨー","金魚すくい","射的","輪投げ","お面","神輿","山車","獅子舞","ハロウィン","仮装","バレンタイン","チョコレート","ホワイトデー","誕生日ケーキ","プレゼント","リボン","雪だるま","かまくら","つらら","虹","雷","台風","朝日","夕焼け","満月","三日月","流れ星","天の川","オーロラ","日食","月食"]};
 function hashSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function rng(seed){let a=seed;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-let colors=[],opened={red:0,blue:0},turn='red',finished=false;
+let colors=[],opened={red:0,blue:0},turn='red',finished=false,openedIdx=[],hintText='';
 function shuffle(arr,r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
 function dots(n){return '●'.repeat(n)+'○'.repeat(3-n)}
 function renderScore(){
@@ -119,6 +126,7 @@ function renderScore(){
   document.getElementById('teamRed').firstChild.textContent=coop?'当たり ':'赤 ';
   document.getElementById('turn').textContent=finished?'':(coop?'みんなで3枚当てよう':(turn==='red'?'赤チームのターン':'青チームのターン'));
 }
+let applyingRemote=false;
 function newBoard(){
   const seedText=document.getElementById('seed').value.trim()||'default';
   const role=document.getElementById('role').value;
@@ -128,13 +136,26 @@ function newBoard(){
   const words=shuffle([...pool],r).slice(0,9);
   const mode=document.getElementById('mode').value;
   colors=shuffle(mode==='coop'?['red','red','red','black','black','neutral','neutral','neutral','neutral']:['red','red','red','blue','blue','blue','black','neutral','neutral'],r);
-  opened={red:0,blue:0};turn='red';finished=false;
+  opened={red:0,blue:0};turn='red';finished=false;openedIdx=[];hintText='';
   const board=document.getElementById('board');board.innerHTML='';
   words.forEach((w,i)=>{
     const d=document.createElement('div');d.className='card';d.textContent=w;
     if(role==='spymaster')d.classList.add(colors[i]);
-    d.onclick=()=>{
-      if(d.classList.contains('open')||finished)return;
+    d.dataset.idx=i;
+    d.onclick=()=>{openCard(i,true);};
+    board.appendChild(d);
+  });
+  document.getElementById('status').textContent='';
+  document.getElementById('hintDisplay').textContent='ヒント待ち…';
+  renderScore();
+  if(!applyingRemote)sendAction({type:'board',seed:seedText,theme:document.getElementById('theme').value,mode:document.getElementById('mode').value});
+}
+function openCard(i,send){
+      const d=document.querySelectorAll('.card')[i];
+      if(!d||d.classList.contains('open')||finished)return;
+      openedIdx.push(i);
+      if(send)sendAction({type:'open',i:i});
+      const w=d.textContent;
       d.classList.add(colors[i],'open');
       const st=document.getElementById('status');
       if(colors[i]==='black'){
@@ -148,24 +169,87 @@ function newBoard(){
         else st.textContent=w+' は'+(colors[i]==='red'?'赤':'青')+'！';
       }
       renderScore();
-    };
-    board.appendChild(d);
-  });
-  document.getElementById('status').textContent='';
-  document.getElementById('hintDisplay').textContent='ヒント待ち…';
-  renderScore();
 }
 function showHint(){
   const hint=document.getElementById('hint').value.trim();
   const count=document.getElementById('count').value;
   if(!hint)return;
-  document.getElementById('hintDisplay').textContent='「'+hint+'」 '+count;
+  hintText='「'+hint+'」 '+count;
+  document.getElementById('hintDisplay').textContent=hintText;
+  sendAction({type:'hint',text:hintText});
 }
-function toggleTurn(){turn=(turn==='red'?'blue':'red');renderScore();}
+function toggleTurn(){turn=(turn==='red'?'blue':'red');renderScore();sendAction({type:'turn',turn:turn});}
 function randomSeed(){
   document.getElementById('seed').value=Math.random().toString(36).slice(2,8);
   newBoard();
 }
+// ===== リアルタイム同期 (PeerJS) =====
+let peer=null,conns=[],hostConn=null,isHost=false;
+function roomId(){
+  const seed=document.getElementById('seed').value.trim()||'default';
+  return 'asobenture-'+hashSeed(seed).toString(36);
+}
+function setSync(t){document.getElementById('syncStatus').textContent=t;}
+function sendAction(obj){
+  if(isHost){conns.forEach(c=>{try{c.send(obj)}catch(e){}});}
+  else if(hostConn){try{hostConn.send(obj)}catch(e){}}
+}
+function applyRemote(obj){
+  applyingRemote=true;
+  try{
+    if(obj.type==='hint'){hintText=obj.text;document.getElementById('hintDisplay').textContent=obj.text;}
+    else if(obj.type==='open'){openCard(obj.i,false);}
+    else if(obj.type==='turn'){turn=obj.turn;renderScore();}
+    else if(obj.type==='board'){
+      document.getElementById('seed').value=obj.seed;
+      document.getElementById('theme').value=obj.theme;
+      document.getElementById('mode').value=obj.mode;
+      newBoard();
+    }
+    else if(obj.type==='state'){
+      document.getElementById('seed').value=obj.seed;
+      document.getElementById('theme').value=obj.theme;
+      document.getElementById('mode').value=obj.mode;
+      newBoard();
+      turn=obj.turn;
+      (obj.openedIdx||[]).forEach(i=>openCard(i,false));
+      if(obj.hintText){hintText=obj.hintText;document.getElementById('hintDisplay').textContent=obj.hintText;}
+      renderScore();
+    }
+  }finally{applyingRemote=false;}
+}
+function currentState(){
+  return {type:'state',seed:document.getElementById('seed').value.trim()||'default',
+    theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,
+    turn:turn,openedIdx:openedIdx,hintText:hintText};
+}
+function hostRoom(){
+  if(peer)peer.destroy();
+  isHost=true;conns=[];
+  peer=new Peer(roomId());
+  peer.on('open',()=>setSync('部屋を作成しました。参加待ち…'));
+  peer.on('connection',c=>{
+    conns.push(c);
+    c.on('open',()=>{setSync('接続中：'+conns.length+'人が参加');c.send(currentState());});
+    c.on('data',obj=>{applyRemote(obj);conns.forEach(o=>{if(o!==c){try{o.send(obj)}catch(e){}}});});
+    c.on('close',()=>{conns=conns.filter(o=>o!==c);setSync('接続中：'+conns.length+'人が参加');});
+  });
+  peer.on('error',e=>setSync('エラー：'+e.type+'（合言葉を変えて再試行）'));
+}
+function joinRoom(){
+  if(peer)peer.destroy();
+  isHost=false;
+  peer=new Peer();
+  peer.on('open',()=>{
+    hostConn=peer.connect(roomId(),{reliable:true});
+    hostConn.on('open',()=>setSync('部屋に入りました'));
+    hostConn.on('data',applyRemote);
+    hostConn.on('close',()=>setSync('切断されました'));
+    hostConn.on('error',e=>setSync('エラー：'+e.type));
+  });
+  peer.on('error',e=>setSync('エラー：'+e.type+'（ホストが部屋を作っているか確認）'));
+}
+
 newBoard();
 </script>
 </body>
