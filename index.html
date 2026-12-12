@@ -149,8 +149,14 @@ function newBoard(){
     const d=document.createElement('div');d.className='card';d.textContent=w;
     if(role==='spymaster')d.classList.add(colors[i]);
     d.dataset.idx=i;
-    d.onclick=()=>{openCard(i,true);};
-    d.onpointerdown=()=>{sendAction({type:'select',i:i});};
+    d.onclick=()=>{
+      if(document.getElementById('role').value==='spymaster'){
+        document.getElementById('status').textContent='ヒント役はパネルを開けません';
+        return;
+      }
+      openCard(i,true);
+    };
+    d.onpointerdown=()=>{if(document.getElementById('role').value!=='spymaster')sendAction({type:'select',i:i});};
     board.appendChild(d);
   });
   document.getElementById('status').textContent='';
