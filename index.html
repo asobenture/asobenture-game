@@ -33,6 +33,7 @@
   .card.black{background:linear-gradient(180deg,#2c2c2c,#000);color:#fff;border:2px solid #888;box-shadow:0 6px 0 #444}
   .card.neutral{background:linear-gradient(180deg,#b8a888,#8a7a5c);color:#2b2118;box-shadow:0 6px 0 #5f543f}
   .card.open{outline:5px solid #ffb300;animation:pop .35s}
+  .card.selecting{outline:5px dashed #ec407a}
   @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
   #hintDisplay{background:#fff8e1;border:2px solid #ffb300;border-radius:16px;
                padding:14px;text-align:center;font-size:30px;font-weight:900;min-height:1.4em;color:#5d4037}
@@ -143,6 +144,7 @@ function newBoard(){
     if(role==='spymaster')d.classList.add(colors[i]);
     d.dataset.idx=i;
     d.onclick=()=>{openCard(i,true);};
+    d.onpointerdown=()=>{sendAction({type:'select',i:i});};
     board.appendChild(d);
   });
   document.getElementById('status').textContent='';
@@ -183,6 +185,13 @@ function randomSeed(){
   document.getElementById('seed').value=Math.random().toString(36).slice(2,8);
   newBoard();
 }
+// ヒント入力の途中経過も同期
+document.getElementById('hint').addEventListener('input',e=>{
+  sendAction({type:'typing',text:e.target.value,count:document.getElementById('count').value});
+});
+document.getElementById('count').addEventListener('change',e=>{
+  sendAction({type:'typing',text:document.getElementById('hint').value,count:e.target.value});
+});
 // ===== リアルタイム同期 (PeerJS) =====
 let peer=null,conns=[],hostConn=null,isHost=false;
 function roomId(){
@@ -198,6 +207,14 @@ function applyRemote(obj){
   applyingRemote=true;
   try{
     if(obj.type==='hint'){hintText=obj.text;document.getElementById('hintDisplay').textContent=obj.text;}
+    else if(obj.type==='typing'){
+      document.getElementById('hintDisplay').textContent=obj.text?('「'+obj.text+'」 '+obj.count+' …'):'ヒント待ち…';
+    }
+    else if(obj.type==='select'){
+      document.querySelectorAll('.card').forEach((c,j)=>c.classList.toggle('selecting',j===obj.i));
+      setTimeout(()=>document.querySelectorAll('.card').forEach(c=>c.classList.remove('selecting')),1200);
+    }
+    else if(obj.type==='participants'){setSync('部屋に入りました（参加者 '+obj.n+'人）');}
     else if(obj.type==='open'){openCard(obj.i,false);}
     else if(obj.type==='turn'){turn=obj.turn;renderScore();}
     else if(obj.type==='board'){
@@ -207,6 +224,9 @@ function applyRemote(obj){
       newBoard();
     }
     else if(obj.type==='state'){
+      const cur=JSON.stringify({seed:document.getElementById('seed').value.trim()||'default',theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,turn:turn,openedIdx:openedIdx,hintText:hintText});
+      const incoming=JSON.stringify({seed:obj.seed,theme:obj.theme,mode:obj.mode,turn:obj.turn,openedIdx:obj.openedIdx||[],hintText:obj.hintText||''});
+      if(cur===incoming)return;
       document.getElementById('seed').value=obj.seed;
       document.getElementById('theme').value=obj.theme;
       document.getElementById('mode').value=obj.mode;
@@ -223,6 +243,12 @@ function currentState(){
     theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,
     turn:turn,openedIdx:openedIdx,hintText:hintText};
 }
+let lastStateJson='';
+setInterval(()=>{
+  if(!isHost||conns.length===0)return;
+  const st=currentState();const j=JSON.stringify(st);
+  if(j!==lastStateJson){lastStateJson=j;conns.forEach(c=>{try{c.send(st)}catch(e){}});}
+},3000);
 function hostRoom(){
   if(peer)peer.destroy();
   isHost=true;conns=[];
@@ -230,24 +256,35 @@ function hostRoom(){
   peer.on('open',()=>setSync('部屋を作成しました。参加待ち…'));
   peer.on('connection',c=>{
     conns.push(c);
-    c.on('open',()=>{setSync('接続中：'+conns.length+'人が参加');c.send(currentState());});
+    c.on('open',()=>{setSync('接続中：'+conns.length+'人が参加');c.send(currentState());
+      conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1})}catch(e){}});});
     c.on('data',obj=>{applyRemote(obj);conns.forEach(o=>{if(o!==c){try{o.send(obj)}catch(e){}}});});
-    c.on('close',()=>{conns=conns.filter(o=>o!==c);setSync('接続中：'+conns.length+'人が参加');});
+    c.on('close',()=>{conns=conns.filter(o=>o!==c);setSync('接続中：'+conns.length+'人が参加');
+      conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1})}catch(e){}});});
   });
   peer.on('error',e=>setSync('エラー：'+e.type+'（合言葉を変えて再試行）'));
 }
+let joinRetries=0;
 function joinRoom(){
   if(peer)peer.destroy();
-  isHost=false;
-  peer=new Peer();
-  peer.on('open',()=>{
-    hostConn=peer.connect(roomId(),{reliable:true});
-    hostConn.on('open',()=>setSync('部屋に入りました'));
-    hostConn.on('data',applyRemote);
-    hostConn.on('close',()=>setSync('切断されました'));
-    hostConn.on('error',e=>setSync('エラー：'+e.type));
-  });
-  peer.on('error',e=>setSync('エラー：'+e.type+'（ホストが部屋を作っているか確認）'));
+  isHost=false;joinRetries=0;
+  const attempt=()=>{
+    peer=new Peer();
+    peer.on('open',()=>{
+      hostConn=peer.connect(roomId(),{reliable:true});
+      let opened=false;
+      hostConn.on('open',()=>{opened=true;joinRetries=0;setSync('部屋に入りました');});
+      hostConn.on('data',applyRemote);
+      hostConn.on('close',()=>{if(opened)setSync('切断されました。「部屋に入る」で再接続');});
+      hostConn.on('error',e=>setSync('エラー：'+e.type));
+      setTimeout(()=>{if(!opened&&joinRetries<10){joinRetries++;setSync('接続を再試行中…（'+joinRetries+'回目）');attempt();}},3000);
+    });
+    peer.on('error',e=>{
+      if(e.type==='peer-unavailable'&&joinRetries<10){joinRetries++;setSync('ホスト待ち…再試行中（'+joinRetries+'回目）');setTimeout(attempt,3000);}
+      else setSync('エラー：'+e.type+'（ホストが部屋を作っているか確認）');
+    });
+  };
+  attempt();
 }
 
 newBoard();
