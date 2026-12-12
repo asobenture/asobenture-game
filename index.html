@@ -202,6 +202,13 @@ document.getElementById('count').addEventListener('change',e=>{
   sendAction({type:'typing',text:document.getElementById('hint').value,count:e.target.value});
 });
 // ===== リアルタイム同期 (PeerJS) =====
+const ICE={config:{iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'},
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
+]}};
 let peer=null,conns=[],hostConn=null,isHost=false,roomCode='',matchNo=1,participantCount=0,roster=[];
 function roomId(code){return 'asobenture-room-'+hashSeed(code).toString(36);}
 function boardSeed(){return roomCode?roomCode+'-'+matchNo:(document.getElementById('seed').value.trim()||'default');}
@@ -276,7 +283,7 @@ function createRoom(){
   isHost=true;conns=[];roster=[myName()+'（ホスト）'];
   updatePresence(1,'部屋を作りました。コード '+roomCode+' をみんなに伝えてね',roster);
   setGuestUI();newBoard();
-  peer=new Peer(roomId(roomCode));
+  peer=new Peer(roomId(roomCode),ICE);
   peer.on('open',()=>setSync('部屋を作りました。コード '+roomCode+' をみんなに伝えてね'));
   peer.on('disconnected',()=>{setSync('接続が切れました。再接続中…');try{peer.reconnect();}catch(e){}});
   peer.on('connection',c=>{
@@ -312,7 +319,8 @@ function joinRoomByCode(){
   isHost=false;setGuestUI();
   let retries=0;
   const attempt=()=>{
-    peer=new Peer();
+    if(peer)try{peer.destroy();}catch(e){}
+    peer=new Peer(ICE);
     peer.on('open',()=>{
       hostConn=peer.connect(roomId(roomCode),{reliable:true});
       let opened=false;
@@ -320,10 +328,10 @@ function joinRoomByCode(){
       hostConn.on('data',applyRemote);
       hostConn.on('close',()=>{if(opened)setSync('切断されました。「部屋に入る」で再接続');});
       hostConn.on('error',e=>setSync('エラー：'+e.type));
-      setTimeout(()=>{if(!opened&&retries<10){retries++;setSync('接続を再試行中…（'+retries+'回目）');attempt();}},3000);
+      setTimeout(()=>{if(!opened&&retries<20){retries++;setSync('接続を再試行中…（'+retries+'回目）');attempt();}},3000);
     });
     peer.on('error',e=>{
-      if(e.type==='peer-unavailable'&&retries<10){retries++;setSync('部屋を探しています…（'+retries+'回目）');setTimeout(attempt,3000);}
+      if(e.type==='peer-unavailable'&&retries<20){retries++;setSync('部屋を探しています…（'+retries+'回目）');setTimeout(attempt,3000);}
       else setSync('つながりませんでした（'+e.type+'）。コードが合っているか、ホストが部屋を作っているか確認して、もう一度「部屋に入る」を押してね');
     });
   };
