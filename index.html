@@ -59,6 +59,7 @@
     <div class="team blue" id="teamBlue"><span class="dots" id="scoreBlue">○○○</span> 青</div>
   </div>
   <div id="turn">赤チームのターン</div>
+  <div id="presence" style="text-align:center;font-size:15px;font-weight:bold;color:#607d8b"></div>
   <div id="board"></div>
   <div id="hintDisplay">ヒント待ち…</div>
   <div id="hintInputRow">
@@ -75,12 +76,12 @@
 </div>
 
 <div class="controls" id="lobby">
+  <input id="playerName" placeholder="名前" size="10" maxlength="12">
   <button onclick="createRoom()" style="font-size:18px;padding:12px 20px">部屋を作る</button>
   <input id="joinCode" placeholder="部屋コード" size="10" maxlength="8" style="text-transform:uppercase">
   <button class="sub" onclick="joinRoomByCode()" style="font-size:18px;padding:12px 20px">部屋に入る</button>
 </div>
 <div class="controls">
-  <span id="roomInfo" style="align-self:center;font-size:18px;font-weight:bold;color:#e65100"></span>
   <span id="syncStatus" style="align-self:center;font-size:14px;color:#607d8b">まずは部屋を作るか、コードを入れて入ってね</span>
 </div>
 <div class="controls" id="hostControls">
@@ -187,6 +188,12 @@ function randomSeed(){
   document.getElementById('seed').value=Math.random().toString(36).slice(2,8);
   newBoard();
 }
+document.getElementById('playerName').addEventListener('change',()=>{
+  if(isHost){roster=[myName()+'（ホスト）',...conns.map(o=>o._name||'名無し')];
+    updatePresence(conns.length+1,'',roster);
+    conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1,roster:roster})}catch(e){}});}
+  else if(hostConn){try{hostConn.send({type:'hello',name:myName()})}catch(e){}}
+});
 // ヒント入力の途中経過も同期
 document.getElementById('hint').addEventListener('input',e=>{
   sendAction({type:'typing',text:e.target.value,count:document.getElementById('count').value});
@@ -195,10 +202,17 @@ document.getElementById('count').addEventListener('change',e=>{
   sendAction({type:'typing',text:document.getElementById('hint').value,count:e.target.value});
 });
 // ===== リアルタイム同期 (PeerJS) =====
-let peer=null,conns=[],hostConn=null,isHost=false,roomCode='',matchNo=1;
+let peer=null,conns=[],hostConn=null,isHost=false,roomCode='',matchNo=1,participantCount=0,roster=[];
 function roomId(code){return 'asobenture-room-'+hashSeed(code).toString(36);}
 function boardSeed(){return roomCode?roomCode+'-'+matchNo:(document.getElementById('seed').value.trim()||'default');}
 function setSync(t){document.getElementById('syncStatus').textContent=t;}
+function myName(){return document.getElementById('playerName').value.trim()||'名無し';}
+function updatePresence(n,msg,names){
+  participantCount=n;
+  if(names)roster=names;
+  document.getElementById('presence').textContent=roomCode?('部屋 '+roomCode+'　👥 '+n+'人'+(roster.length?'：'+roster.join('、'):'')):'';
+  if(msg)setSync(msg+'（現在'+n+'人）');
+}
 function sendAction(obj){
   if(isHost){conns.forEach(c=>{try{c.send(obj)}catch(e){}});}
   else if(hostConn){try{hostConn.send(obj)}catch(e){}}
@@ -214,7 +228,7 @@ function applyRemote(obj){
       document.querySelectorAll('.card').forEach((c,j)=>c.classList.toggle('selecting',j===obj.i));
       setTimeout(()=>document.querySelectorAll('.card').forEach(c=>c.classList.remove('selecting')),1200);
     }
-    else if(obj.type==='participants'){setSync('部屋に入りました（参加者 '+obj.n+'人）');}
+    else if(obj.type==='participants'){updatePresence(obj.n,obj.msg||'',obj.roster);}
     else if(obj.type==='open'){openCard(obj.i,false);}
     else if(obj.type==='turn'){turn=obj.turn;renderScore();}
     else if(obj.type==='board'){
@@ -259,29 +273,41 @@ function createRoom(){
   roomCode=Array.from({length:4},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
   matchNo=1;
   if(peer)peer.destroy();
-  isHost=true;conns=[];
-  document.getElementById('roomInfo').textContent='部屋コード：'+roomCode;
+  isHost=true;conns=[];roster=[myName()+'（ホスト）'];
+  updatePresence(1,'部屋を作りました。コード '+roomCode+' をみんなに伝えてね',roster);
   setGuestUI();newBoard();
   peer=new Peer(roomId(roomCode));
-  peer.on('open',()=>setSync('部屋を作りました。コードをみんなに伝えてね'));
+  peer.on('open',()=>setSync('部屋を作りました。コード '+roomCode+' をみんなに伝えてね'));
+  peer.on('disconnected',()=>{setSync('接続が切れました。再接続中…');try{peer.reconnect();}catch(e){}});
   peer.on('connection',c=>{
     conns.push(c);
-    c.on('open',()=>{setSync('接続中：'+conns.length+'人が参加');c.send(currentState());
-      conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1})}catch(e){}});});
-    c.on('data',obj=>{applyRemote(obj);conns.forEach(o=>{if(o!==c){try{o.send(obj)}catch(e){}}});});
-    c.on('close',()=>{conns=conns.filter(o=>o!==c);setSync('接続中：'+conns.length+'人が参加');
-      conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1})}catch(e){}});});
+    c.on('open',()=>{updatePresence(conns.length+1,'誰か部屋に入りました');c.send(currentState());
+      conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1,roster:roster})}catch(e){}});});
+    c.on('data',obj=>{
+      if(obj.type==='hello'){
+        c._name=obj.name||'名無し';
+        roster=[myName()+'（ホスト）',...conns.map(o=>o._name||'名無し')];
+        updatePresence(conns.length+1,c._name+' が部屋に入りました',roster);
+        conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1,msg:c._name+' が部屋に入りました',roster:roster})}catch(e){}});
+        return;
+      }
+      applyRemote(obj);conns.forEach(o=>{if(o!==c){try{o.send(obj)}catch(e){}}});
+    });
+    c.on('close',()=>{const left=c._name||'誰か';conns=conns.filter(o=>o!==c);
+      roster=[myName()+'（ホスト）',...conns.map(o=>o._name||'名無し')];
+      updatePresence(conns.length+1,left+' が部屋を出ました',roster);
+      conns.forEach(o=>{try{o.send({type:'participants',n:conns.length+1,msg:left+' が部屋を出ました',roster:roster})}catch(e){}});});
   });
   peer.on('error',e=>{
     if(e.type==='unavailable-id'){createRoom();}
-    else setSync('エラー：'+e.type);
+    else setSync('エラー（'+e.type+'）。もう一度「部屋を作る」を押してみて');
   });
 }
 function joinRoomByCode(){
   const code=document.getElementById('joinCode').value.trim().toUpperCase();
   if(!code){setSync('部屋コードを入れてね');return;}
   roomCode=code;matchNo=1;
-  document.getElementById('roomInfo').textContent='部屋コード：'+roomCode;
+  updatePresence(0,'部屋 '+roomCode+' に接続中…');
   if(peer)peer.destroy();
   isHost=false;setGuestUI();
   let retries=0;
@@ -290,7 +316,7 @@ function joinRoomByCode(){
     peer.on('open',()=>{
       hostConn=peer.connect(roomId(roomCode),{reliable:true});
       let opened=false;
-      hostConn.on('open',()=>{opened=true;setSync('部屋に入りました');});
+      hostConn.on('open',()=>{opened=true;setSync('部屋に入りました');try{hostConn.send({type:'hello',name:myName()})}catch(e){}});
       hostConn.on('data',applyRemote);
       hostConn.on('close',()=>{if(opened)setSync('切断されました。「部屋に入る」で再接続');});
       hostConn.on('error',e=>setSync('エラー：'+e.type));
@@ -298,7 +324,7 @@ function joinRoomByCode(){
     });
     peer.on('error',e=>{
       if(e.type==='peer-unavailable'&&retries<10){retries++;setSync('部屋を探しています…（'+retries+'回目）');setTimeout(attempt,3000);}
-      else setSync('エラー：'+e.type+'（コードが合っているか確認）');
+      else setSync('つながりませんでした（'+e.type+'）。コードが合っているか、ホストが部屋を作っているか確認して、もう一度「部屋に入る」を押してね');
     });
   };
   attempt();
