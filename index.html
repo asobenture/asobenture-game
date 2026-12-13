@@ -388,7 +388,7 @@ const ICE={config:{iceServers:[
 ]}};
 let peer=null,conns=[],hostConn=null,isHost=false,roomCode='',matchNo=1,participantCount=0,roster=[];
 function roomId(code){return 'asobenture-room-'+hashSeed(code).toString(36);}
-function boardSeed(){return roomCode?roomCode+'-'+matchNo:(document.getElementById('seed').value.trim()||'default');}
+function boardSeed(){return (roomCode||document.getElementById('seed').value.trim()||'default')+'-'+matchNo;}
 function setSync(t){document.getElementById('syncStatus').textContent=t;}
 function myName(){return document.getElementById('playerName').value.trim()||'名無し';}
 function updatePresence(n,msg,names){
