@@ -73,6 +73,19 @@
   .fx-particle{position:absolute;width:9px;height:9px;border-radius:2px;pointer-events:none;z-index:29;animation:fxPart .9s ease-out forwards}
   @keyframes fxPart{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(320deg)}}
   @media (prefers-reduced-motion: reduce){.fx-bounce,.fx-shake,.fx-slam,.fx-sink,.fx-small,#stage.fx-stageshake{animation:none}}
+
+  .fx-endbanner{position:absolute;left:0;right:0;top:34%;z-index:40;text-align:center;font-size:46px;font-weight:900;color:#fff;padding:14px 6px;pointer-events:none;animation:fxBanner .6s cubic-bezier(.2,1.6,.4,1);text-shadow:0 4px 0 rgba(0,0,0,.3)}
+  .fx-endbanner.win{background:linear-gradient(90deg,#ef5350,#ffa726,#fdd835,#66bb6a,#42a5f5)}
+  .fx-endbanner.lose{background:linear-gradient(90deg,#212121,#b71c1c,#212121)}
+  .fx-endbanner.yellowlose{background:linear-gradient(90deg,#f9a825,#fdd835,#f9a825);color:#4e342e}
+  @keyframes fxBanner{0%{transform:scale(.3) rotate(-6deg);opacity:0}60%{transform:scale(1.12) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(-1deg)}}
+  #stage.fx-winborder{box-shadow:0 0 0 8px #fdd835,0 0 42px 12px rgba(253,216,53,.75)}
+  #stage.fx-loseborder{box-shadow:0 0 0 8px #b71c1c,0 0 42px 12px rgba(183,28,28,.7)}
+  .fx-wave{animation:fxBounce .6s}
+  .fx-bigshake{animation:fxBigShake .7s}
+  @keyframes fxBigShake{0%,100%{transform:translate(0,0)}15%{transform:translate(-12px,4px) rotate(-1.5deg)}30%{transform:translate(12px,-4px) rotate(1.5deg)}45%{transform:translate(-9px,-3px)}60%{transform:translate(9px,3px)}75%{transform:translate(-5px,2px)}90%{transform:translate(5px,-2px)}}
+  .fx-rain{position:absolute;top:-14px;width:10px;height:16px;border-radius:2px;pointer-events:none;z-index:39;animation:fxRain 1.6s ease-in forwards}
+  @keyframes fxRain{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(760px) rotate(560deg);opacity:.15}}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -172,7 +185,8 @@ function renderScore(){
 let applyingRemote=false;
 function newBoard(){
   const _st=document.getElementById('stage');
-  if(_st)_st.classList.remove('fx-dark','fx-yellowframe','fx-stageshake');
+  if(_st){_st.classList.remove('fx-dark','fx-yellowframe','fx-stageshake','fx-winborder','fx-loseborder','fx-bigshake');
+    const _b=_st.querySelector('.fx-endbanner');if(_b)_b.remove();}
   const seedText=boardSeed();
   const role=document.getElementById('role').value;
   const r=rng(hashSeed(seedText));
@@ -247,25 +261,58 @@ function fxParticles(n){
     stage.appendChild(p);setTimeout(()=>p.remove(),950);
   }
 }
+
+function fxEndBanner(text,kind){
+  const stage=document.getElementById('stage');
+  const old=stage.querySelector('.fx-endbanner');if(old)old.remove();
+  const el=document.createElement('div');
+  el.className='fx-endbanner '+kind;el.textContent=text;
+  stage.appendChild(el);
+}
+function fxRain(n){
+  const stage=document.getElementById('stage');
+  const cols=['#ef5350','#42a5f5','#fdd835','#66bb6a','#ab47bc','#ffa726','#ec407a'];
+  for(let k=0;k<n;k++){
+    const p=document.createElement('div');
+    p.className='fx-rain';
+    p.style.left=(Math.random()*98)+'%';
+    p.style.background=cols[k%cols.length];
+    p.style.animationDelay=(Math.random()*0.7)+'s';
+    stage.appendChild(p);setTimeout(()=>p.remove(),2500);
+  }
+}
+function fxCardWave(){
+  document.querySelectorAll('.card').forEach((c,j)=>{
+    setTimeout(()=>{c.classList.remove('fx-wave');void c.offsetWidth;c.classList.add('fx-wave');},j*70);
+  });
+}
+
 function playEffect(color,isFinished,isWin,isOpponent){
   const stage=document.getElementById('stage');
   if(color==='red'||color==='blue'){
-    if(isWin){tone(659,.16,'sine',0);tone(880,.16,'sine',.12);tone(1319,.35,'sine',.24);fxParticles(36);fxLabel('🎉 コンプリート！','#fff59d');if(navigator.vibrate)navigator.vibrate([60,40,120]);}
+    if(isWin){
+      [523,659,784,1047,1319,1568].forEach((f,k)=>tone(f,.22,'triangle',k*.11,.2));
+      tone(2093,.5,'sine',.66,.16);
+      fxParticles(60);fxRain(70);fxCardWave();
+      stage.classList.add('fx-winborder');
+      fxEndBanner(document.getElementById('mode').value==='coop'?'🎉 クリア！':'🎉 勝ち！','win');
+      if(navigator.vibrate)navigator.vibrate([80,50,80,50,200]);
+    }
     else if(isOpponent){tone(587,.14,'sine',0);tone(440,.2,'sine',.12);fxLabel('相手に+1','#bbdefb');}
-    else{tone(880,.12,'sine',0);tone(1319,.2,'sine',.1);fxParticles(10);fxLabel('当たり！','#ffcdd2');}
+    else{tone(880,.12,'sine',0);tone(1319,.22,'sine',.1);fxParticles(22);fxLabel('当たり！','#ffcdd2');}
   }else if(color==='black'){
-    tone(98,.7,'triangle',0,.35);tone(65,.9,'sine',.05,.3);
-    stage.classList.add('fx-dark','fx-stageshake');
-    setTimeout(()=>stage.classList.remove('fx-stageshake'),550);
-    fxLabel('💀 黒！','#ff8a80');
-    if(navigator.vibrate)navigator.vibrate(250);
+    tone(98,.8,'triangle',0,.4);tone(65,1.1,'sine',.05,.35);tone(440,.5,'sawtooth',.15,.06);tone(220,.8,'sawtooth',.35,.06);
+    stage.classList.add('fx-dark','fx-bigshake','fx-loseborder');
+    setTimeout(()=>stage.classList.remove('fx-bigshake'),750);
+    fxEndBanner(document.getElementById('mode').value==='coop'?'💀 黒！ ゲームオーバー':'💀 黒！ 決着','lose');
+    if(navigator.vibrate)navigator.vibrate([300,80,300]);
   }else if(color==='yellow'){
     if(isFinished){
-      tone(988,.14,'square',0,.12);tone(988,.14,'square',.18,.12);tone(196,.7,'triangle',.4,.3);
-      stage.classList.add('fx-yellowframe','fx-stageshake');
-      setTimeout(()=>stage.classList.remove('fx-stageshake'),550);
-      fxLabel('🟨🟨 退場！','#fff59d');
-      if(navigator.vibrate)navigator.vibrate([120,60,200]);
+      tone(988,.14,'square',0,.14);tone(988,.14,'square',.18,.14);tone(988,.14,'square',.36,.14);tone(196,.9,'triangle',.55,.35);tone(147,1,'sine',.6,.3);
+      stage.classList.add('fx-yellowframe','fx-bigshake');
+      setTimeout(()=>stage.classList.remove('fx-bigshake'),750);
+      fxEndBanner('🟨🟨 イエロー2枚！ 退場','yellowlose');
+      if(navigator.vibrate)navigator.vibrate([150,70,150,70,300]);
     }else{
       tone(988,.12,'square',0,.12);tone(988,.12,'square',.16,.12);
       stage.classList.add('fx-yellowframe');
