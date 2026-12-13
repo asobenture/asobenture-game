@@ -9,7 +9,7 @@
   body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#eef4fb;color:#333;margin:0;padding:12px;
        display:flex;flex-direction:column;align-items:center;gap:10px}
   /* 録画エリア（9:16） */
-  #stage{width:min(94vw,480px);aspect-ratio:9/16;max-height:88vh;
+  #stage{position:relative;overflow:hidden;width:min(94vw,480px);aspect-ratio:9/16;max-height:88vh;
          background:linear-gradient(160deg,#fff7e0 0%,#e3f2fd 55%,#ffe3ec 100%);
          border-radius:24px;padding:20px 18px;display:flex;flex-direction:column;gap:14px;
          box-shadow:0 12px 40px rgba(90,120,180,.35)}
@@ -49,6 +49,30 @@
   button{cursor:pointer;background:#2b5ea7;border-color:#2b5ea7;font-weight:bold}
   button.sub{background:#90a4ae;border-color:#90a4ae}
   .note{color:#607d8b;font-size:13px;width:min(94vw,560px);line-height:1.6}
+
+  .card{position:relative}
+  .card.open.red::after,.card.open.blue::after{content:'◎';position:absolute;top:2px;right:6px;font-size:15px;font-weight:900;opacity:.9}
+  .card.open.black::after{content:'✕';position:absolute;top:2px;right:6px;font-size:16px;font-weight:900;color:#ff5252}
+  .card.open.yellow::after{content:'！';position:absolute;top:2px;right:6px;font-size:16px;font-weight:900;color:#b71c1c}
+  .card.open.neutral::after{content:'—';position:absolute;top:2px;right:6px;font-size:15px;font-weight:900;opacity:.7}
+  .fx-bounce{animation:fxBounce .55s}
+  @keyframes fxBounce{0%{transform:scale(1)}35%{transform:scale(1.18) translateY(-6px)}60%{transform:scale(.96)}100%{transform:scale(1)}}
+  .fx-shake{animation:fxShake .5s}
+  @keyframes fxShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-2deg)}40%{transform:translateX(7px) rotate(2deg)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .fx-slam{animation:fxSlam .6s}
+  @keyframes fxSlam{0%{transform:scale(1.6);filter:brightness(2)}45%{transform:scale(.92)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
+  .fx-sink{animation:fxSink .5s}
+  @keyframes fxSink{0%{transform:translateY(0)}50%{transform:translateY(5px) scale(.97)}100%{transform:translateY(0)}}
+  .fx-small{animation:fxSmall .45s}
+  @keyframes fxSmall{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
+  #stage.fx-dark{filter:brightness(.55) saturate(.4);transition:filter .4s}
+  #stage.fx-stageshake{animation:fxShake .5s}
+  #stage.fx-yellowframe{box-shadow:0 0 0 8px #fdd835;transition:box-shadow .2s}
+  .fx-label{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);pointer-events:none;z-index:30;animation:fxLabel 1.1s forwards;white-space:nowrap}
+  @keyframes fxLabel{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}45%{transform:translate(-50%,-55%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
+  .fx-particle{position:absolute;width:9px;height:9px;border-radius:2px;pointer-events:none;z-index:29;animation:fxPart .9s ease-out forwards}
+  @keyframes fxPart{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(320deg)}}
+  @media (prefers-reduced-motion: reduce){.fx-bounce,.fx-shake,.fx-slam,.fx-sink,.fx-small,#stage.fx-stageshake{animation:none}}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -147,6 +171,8 @@ function renderScore(){
 }
 let applyingRemote=false;
 function newBoard(){
+  const _st=document.getElementById('stage');
+  if(_st)_st.classList.remove('fx-dark','fx-yellowframe','fx-stageshake');
   const seedText=boardSeed();
   const role=document.getElementById('role').value;
   const r=rng(hashSeed(seedText));
@@ -186,6 +212,73 @@ function newBoard(){
   renderScore();
   if(!applyingRemote)sendAction({type:'board',matchNo:matchNo,theme:document.getElementById('theme').value,mode:document.getElementById('mode').value,hintLimit:document.getElementById('hintLimit').value,counts:getCounts()});
 }
+
+let audioCtx=null;
+function tone(freq,dur,type,delay,vol){
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    const t=audioCtx.currentTime+(delay||0);
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(vol||0.18,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+function fxLabel(text,color){
+  const stage=document.getElementById('stage');
+  const el=document.createElement('div');
+  el.className='fx-label';el.textContent=text;if(color)el.style.color=color;
+  stage.appendChild(el);setTimeout(()=>el.remove(),1150);
+}
+function fxParticles(n){
+  const stage=document.getElementById('stage');
+  const cols=['#ef5350','#42a5f5','#fdd835','#66bb6a','#ab47bc','#ffa726'];
+  for(let k=0;k<n;k++){
+    const p=document.createElement('div');
+    p.className='fx-particle';
+    p.style.left=(15+Math.random()*70)+'%';
+    p.style.top=(25+Math.random()*35)+'%';
+    p.style.background=cols[k%cols.length];
+    p.style.setProperty('--dx',(Math.random()*220-110)+'px');
+    p.style.setProperty('--dy',(Math.random()*220-60)+'px');
+    stage.appendChild(p);setTimeout(()=>p.remove(),950);
+  }
+}
+function playEffect(color,isFinished,isWin,isOpponent){
+  const stage=document.getElementById('stage');
+  if(color==='red'||color==='blue'){
+    if(isWin){tone(659,.16,'sine',0);tone(880,.16,'sine',.12);tone(1319,.35,'sine',.24);fxParticles(36);fxLabel('🎉 コンプリート！','#fff59d');if(navigator.vibrate)navigator.vibrate([60,40,120]);}
+    else if(isOpponent){tone(587,.14,'sine',0);tone(440,.2,'sine',.12);fxLabel('相手に+1','#bbdefb');}
+    else{tone(880,.12,'sine',0);tone(1319,.2,'sine',.1);fxParticles(10);fxLabel('当たり！','#ffcdd2');}
+  }else if(color==='black'){
+    tone(98,.7,'triangle',0,.35);tone(65,.9,'sine',.05,.3);
+    stage.classList.add('fx-dark','fx-stageshake');
+    setTimeout(()=>stage.classList.remove('fx-stageshake'),550);
+    fxLabel('💀 黒！','#ff8a80');
+    if(navigator.vibrate)navigator.vibrate(250);
+  }else if(color==='yellow'){
+    if(isFinished){
+      tone(988,.14,'square',0,.12);tone(988,.14,'square',.18,.12);tone(196,.7,'triangle',.4,.3);
+      stage.classList.add('fx-yellowframe','fx-stageshake');
+      setTimeout(()=>stage.classList.remove('fx-stageshake'),550);
+      fxLabel('🟨🟨 退場！','#fff59d');
+      if(navigator.vibrate)navigator.vibrate([120,60,200]);
+    }else{
+      tone(988,.12,'square',0,.12);tone(988,.12,'square',.16,.12);
+      stage.classList.add('fx-yellowframe');
+      setTimeout(()=>stage.classList.remove('fx-yellowframe'),650);
+      fxLabel('🟨 イエロー！','#fff59d');
+      if(navigator.vibrate)navigator.vibrate(90);
+    }
+  }else{
+    tone(330,.18,'sine',0,.12);
+    fxLabel('ハズレ','#e0e0e0');
+  }
+}
+
 function openCard(i,send){
       const d=document.querySelectorAll('.card')[i];
       if(!d||d.classList.contains('open')||finished)return;
@@ -211,6 +304,14 @@ function openCard(i,send){
       }
       if(finished)revealAll();
       renderScore();
+      const coopMode=document.getElementById('mode').value==='coop';
+      const isWin=(colors[i]==='red'||colors[i]==='blue')&&finished;
+      const isOpponent=!coopMode&&(colors[i]==='red'||colors[i]==='blue')&&colors[i]!==turn;
+      const fxClass=colors[i]==='black'?'fx-slam':colors[i]==='yellow'?'fx-shake':colors[i]==='neutral'?'fx-sink':isOpponent?'fx-small':'fx-bounce';
+      d.classList.remove('fx-bounce','fx-shake','fx-slam','fx-sink','fx-small');
+      void d.offsetWidth;
+      d.classList.add(fxClass);
+      playEffect(colors[i],finished,isWin,isOpponent);
 }
 function revealAll(){
   document.querySelectorAll('.card').forEach((c,j)=>{c.classList.add(colors[j]);});
